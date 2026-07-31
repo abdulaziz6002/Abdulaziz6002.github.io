@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بحث عناوين الأجهزة</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 1rem;
+            box-sizing: border-box;
+        }
+        .container {
+            background-color: #1e293b;
+            padding: 1.5rem;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 450px;
+        }
+        h2, h3 {
+            margin-top: 0;
+            color: #38bdf8;
+            text-align: center;
+        }
+        input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #334155;
+            background-color: #0f172a;
+            color: #fff;
+            border-radius: 0.5rem;
+            font-size: 0.95rem;
+            box-sizing: border-box;
+            margin-bottom: 0.75rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        input:focus {
+            border-color: #38bdf8;
+        }
+        .add-box {
+            background-color: #0f172a;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            margin-bottom: 1.25rem;
+            border: 1px dashed #334155;
+        }
+        .btn-add {
+            width: 100%;
+            padding: 0.75rem;
+            background-color: #0284c7;
+            color: white;
+            border: none;
+            border-radius: 0.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-add:hover {
+            background-color: #0369a1;
+        }
+        .result-card {
+            background-color: #0f172a;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            margin-bottom: 0.75rem;
+            border-right: 4px solid #38bdf8;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .device-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        .device-name {
+            font-weight: bold;
+            color: #e2e8f0;
+        }
+        .mac-address {
+            font-family: monospace;
+            color: #38bdf8;
+            background: #1e293b;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            display: inline-block;
+            width: fit-content;
+        }
+        .btn-delete {
+            background: transparent;
+            border: none;
+            color: #ef4444;
+            cursor: pointer;
+            font-size: 1.1rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            transition: background 0.2s;
+        }
+        .btn-delete:hover {
+            background-color: rgba(239, 68, 68, 0.1);
+        }
+        .no-result {
+            text-align: center;
+            color: #94a3b8;
+            padding: 1rem 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>بحث عن MAC Address</h2>
+        
+        <!-- قسم إضافة جهاز جديد -->
+        <div class="add-box">
+            <h3 style="font-size: 1rem; margin-bottom: 0.75rem;">إضافة جهاز جديد</h3>
+            <input type="text" id="newName" placeholder="اسم الجهاز الجديد">
+            <input type="text" id="newMac" placeholder="الـ MAC Address (مثال: AA:BB:CC:11:22:33)">
+            <button class="btn-add" onclick="addDevice()">إضافة للقائمة</button>
+        </div>
+
+        <input type="text" id="searchInput" placeholder="بحث باسم الجهاز..." onkeyup="searchDevice()">
+        
+        <div id="resultsContainer">
+            <!-- ستظهر النتائج هنا -->
+        </div>
+    </div>
+
+    <script>
+        const password = prompt("الرجاء إدخال كلمة المرور:");
+        
+        if (password !== "1977") {
+            document.body.innerHTML = "<h1 style='text-align:center; padding-top:20vh;'>كلمة المرور غير صحيحة. تم حظر الوصول.</h1>";
+        } else {
+            // الأجهزة الافتراضية
+            const defaultDevices = [
+                { id: "def_1", name: "جوال عزوز", mac: "06:ad:89:93:a5:b2", isDefault: true },
+                { id: "def_2", name: "جهاز دارين", mac: "46:87:a3:62:f8:0d", isDefault: true },
+                { id: "def_3", name: "تلفزيون الصالة", mac: "e2:f2:e9:63:23:2e", isDefault: true },
+                { id: "def_4", name: "بيسي حقي", mac: "10:7c:61:74:f7:f2", isDefault: true },
+                { id: "def_5", name: "اللاب توب", mac: "e8:6f:38:77:05:dd", isDefault: true },
+                { id: "def_6", name: "السوني", mac: "d4:f7:d5:62:3d:45", isDefault: true },
+                { id: "def_7", name: "جهاز السمارت", mac: "58:f2:fc:58:cf:d3", isDefault: true }
+            ];
+
+            // استرجاع الأجهزة المضافة والمحذوفة
+            let customDevices = JSON.parse(localStorage.getItem('custom_devices')) || [];
+            let deletedDefaultIds = JSON.parse(localStorage.getItem('deleted_default_ids')) || [];
+
+            function getAllDevices() {
+                const activeDefaults = defaultDevices.filter(d => !deletedDefaultIds.includes(d.id));
+                return [...activeDefaults, ...customDevices];
+            }
+
+            function searchDevice() {
+                const query = document.getElementById('searchInput').value.trim().toLowerCase();
+                const container = document.getElementById('resultsContainer');
+                container.innerHTML = '';
+
+                const allDevices = getAllDevices();
+                const filtered = allDevices.filter(d => d.name.toLowerCase().includes(query));
+
+                if (filtered.length === 0) {
+                    container.innerHTML = '<div class="no-result">لم يتم العثور على أي جهاز</div>';
+                    return;
+                }
+
+                filtered.forEach(d => {
+                    container.innerHTML += `
+                        <div class="result-card">
+                            <div class="device-info">
+                                <span class="device-name">${d.name}</span>
+                                <span class="mac-address">${d.mac}</span>
+                            </div>
+                            <button class="btn-delete" onclick="deleteDevice('${d.id}')" title="حذف الجهاز">🗑️</button>
+                        </div>
+                    `;
+                });
+            }
+
+            function addDevice() {
+                const nameInput = document.getElementById('newName');
+                const macInput = document.getElementById('newMac');
+
+                const name = nameInput.value.trim();
+                const mac = macInput.value.trim();
+
+                if (!name || !mac) {
+                    alert('الرجاء كتابة الاسم وعنوان الـ MAC بشكل صحيح.');
+                    return;
+                }
+
+                const newDevice = {
+                    id: 'custom_' + Date.now(),
+                    name: name,
+                    mac: mac,
+                    isDefault: false
+                };
+
+                customDevices.push(newDevice);
+                localStorage.setItem('custom_devices', JSON.stringify(customDevices));
+
+                nameInput.value = '';
+                macInput.value = '';
+                searchDevice();
+            }
+
+            function deleteDevice(id) {
+                if (confirm('هل أنت تأكد من إزالة هذا الجهاز؟')) {
+                    if (id.startsWith('def_')) {
+                        deletedDefaultIds.push(id);
+                        localStorage.setItem('deleted_default_ids', JSON.stringify(deletedDefaultIds));
+                    } else {
+                        customDevices = customDevices.filter(d => d.id !== id);
+                        localStorage.setItem('custom_devices', JSON.stringify(customDevices));
+                    }
+                    searchDevice();
+                }
+            }
+
+            searchDevice();
+        }
+    </script>
+
+</body>
+</html>
